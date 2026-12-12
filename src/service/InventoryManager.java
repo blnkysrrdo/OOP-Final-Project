@@ -17,43 +17,212 @@ public class InventoryManager {
   private User defaultUser;
   private int poCounter = 1, orderCounter = 1;
 
-  public User getDefaultUser() { 
-    return defaultUser; 
-  }
-  
-  public List<Product> getProducts() { 
-    return products; 
+  public User getDefaultUser() {
+    return defaultUser;
   }
 
-  public List<Supplier> getSuppliers() { 
-    return suppliers; 
+  public List<Product> getProducts() {
+    return products;
   }
 
-  public List<PurchaseOrder> getPurchaseOrders() { 
-    return purchaseOrders; 
+  public List<Supplier> getSuppliers() {
+    return suppliers;
   }
 
-  public List<CustomerOrder> getCustomerOrders() { 
-    return customerOrders; 
+  public List<PurchaseOrder> getPurchaseOrders() {
+    return purchaseOrders;
   }
 
-  public List<OrderLine> getCart() { 
-    return cart; 
+  public List<CustomerOrder> getCustomerOrders() {
+    return customerOrders;
+  }
+
+  public List<OrderLine> getCart() {
+    return cart;
   }
 
   //Member 2: Sample Data
   public void loadSampleData() {
-    
+
   }
 
   //Member 1: Suppliers
-  public void addSupplier() {
-    
+  public void addSupplier(Supplier supplier)
+      throws InvalidOperationException {
+
+    if (supplier == null) {
+      throw new InvalidOperationException("Supplier is required.");
+    }
+
+    if (supplier.getId() == null || supplier.getId().isBlank()) {
+      throw new InvalidOperationException("Supplier ID is required.");
+    }
+
+    if (supplier.getName() == null || supplier.getName().isBlank()) {
+      throw new InvalidOperationException("Supplier name is required.");
+    }
+
+    if (findSupplier(supplier.getId()) != null) {
+      throw new InvalidOperationException("Supplier ID already exists.");
+    }
+
+    suppliers.add(supplier);
   }
-  //findSupplier() {}
-  //deleteSupplier() {}
+
+  public Supplier findSupplier(String supplierId) {
+
+    for (Supplier supplier : suppliers) {
+      if (supplier.getId().equalsIgnoreCase(supplierId)) {
+        return supplier;
+      }
+    }
+
+    return null;
+  }
+
+  public void updateSupplier(String supplierId, String name,
+      String contact, boolean active)
+      throws InvalidOperationException {
+
+    Supplier supplier = findSupplier(supplierId);
+
+    if (supplier == null) {
+      throw new InvalidOperationException("Supplier not found.");
+    }
+
+    if (name == null || name.isBlank()) {
+      throw new InvalidOperationException("Supplier name is required.");
+    }
+
+    supplier.setName(name);
+    supplier.setContact(contact);
+    supplier.setActive(active);
+  }
+
+  public void deleteSupplier(String supplierId)
+      throws InvalidOperationException {
+
+    Supplier supplier = findSupplier(supplierId);
+
+    if (supplier == null) {
+      throw new InvalidOperationException("Supplier not found.");
+    }
+
+    for (PurchaseOrder purchaseOrder : purchaseOrders) {
+      if (purchaseOrder.getSupplier() == supplier
+          && purchaseOrder.isActive()) {
+
+        throw new InvalidOperationException(
+            "Cannot delete a supplier with an active purchase order."
+        );
+      }
+    }
+
+    suppliers.remove(supplier);
+  }
 
   //Member 1: purchase orders and receiving
+  public PurchaseOrder createPurchaseOrder(String supplierId)
+      throws InvalidOperationException {
+
+    Supplier supplier = findSupplier(supplierId);
+
+    if (supplier == null) {
+      throw new InvalidOperationException("Supplier not found.");
+    }
+
+    if (!supplier.isActive()) {
+      throw new InvalidOperationException("Supplier is inactive.");
+    }
+
+    String purchaseOrderNumber =
+        String.format("PO-%04d", poCounter++);
+
+    PurchaseOrder purchaseOrder =
+        new PurchaseOrder(purchaseOrderNumber, supplier);
+
+    purchaseOrders.add(purchaseOrder);
+
+    return purchaseOrder;
+  }
+
+  public PurchaseOrder findPurchaseOrder(String purchaseOrderNumber) {
+
+    for (PurchaseOrder purchaseOrder : purchaseOrders) {
+      if (purchaseOrder.getPoNumber()
+          .equalsIgnoreCase(purchaseOrderNumber)) {
+
+        return purchaseOrder;
+      }
+    }
+
+    return null;
+  }
+
+  public void addPurchaseOrderItem(String purchaseOrderNumber,
+      Product product, int quantity, double unitPrice)
+      throws InvalidOperationException {
+
+    PurchaseOrder purchaseOrder =
+        findPurchaseOrder(purchaseOrderNumber);
+
+    if (purchaseOrder == null) {
+      throw new InvalidOperationException("Purchase order not found.");
+    }
+
+    if (product == null || !products.contains(product)) {
+      throw new InvalidOperationException("Product not found.");
+    }
+
+    purchaseOrder.addItem(product, quantity, unitPrice);
+  }
+
+  public void advancePurchaseOrder(String purchaseOrderNumber)
+      throws InvalidOperationException {
+
+    PurchaseOrder purchaseOrder =
+        findPurchaseOrder(purchaseOrderNumber);
+
+    if (purchaseOrder == null) {
+      throw new InvalidOperationException("Purchase order not found.");
+    }
+
+    purchaseOrder.advance();
+  }
+
+  public void cancelPurchaseOrder(String purchaseOrderNumber)
+      throws InvalidOperationException {
+
+    PurchaseOrder purchaseOrder =
+        findPurchaseOrder(purchaseOrderNumber);
+
+    if (purchaseOrder == null) {
+      throw new InvalidOperationException("Purchase order not found.");
+    }
+
+    purchaseOrder.cancel();
+  }
+
+  public void receiveStock(String purchaseOrderNumber,
+      Product product, int quantityToReceive)
+      throws InvalidOperationException {
+
+    PurchaseOrder purchaseOrder =
+        findPurchaseOrder(purchaseOrderNumber);
+
+    if (purchaseOrder == null) {
+      throw new InvalidOperationException("Purchase order not found.");
+    }
+
+    if (product == null || !products.contains(product)) {
+      throw new InvalidOperationException("Product not found.");
+    }
+
+    purchaseOrder.receive(product, quantityToReceive);
+
+    product.addStock(quantityToReceive);
+  }
+
   //Member 2: products
 
   //Member 3: Customer side
@@ -61,11 +230,11 @@ public class InventoryManager {
     if (!p.isInStock()) {
       throw new InvalidOperationException(p.getName() + " is out of stock.");
     }
-    
+
     if (qty < 1 || qty > MAX_QTY) {
       throw new InvalidOperationException("Quantity must be 1 to " + MAX_QTY + ".");
     }
-    
+
     OrderLine existing = null;
     for (OrderLine c : cart) {
       if (c.getProduct() == p) {
@@ -104,8 +273,8 @@ public class InventoryManager {
       c.getProduct().deductStock(c.getQuantity());
     }
 
-    CustomerOrder order = new CustomerOrder(String.format("ORD-%04d", orderCounter++), 
-             defaultUser, new ArrayList<>(cart)); 
+    CustomerOrder order = new CustomerOrder(String.format("ORD-%04d", orderCounter++),
+             defaultUser, new ArrayList<>(cart));
     customerOrders.add(order);
     cart.clear();
     return order;
@@ -121,5 +290,5 @@ public class InventoryManager {
     throw new InvalidOperationException("Order not found.");
   }
 
-  //Member 2: Report 
+  //Member 2: Report
 }
