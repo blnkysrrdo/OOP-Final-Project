@@ -101,6 +101,7 @@ public class Product {
     }
 
     // Stock management       
+    // Stock management
 
     public void addStock(int quantity)
             throws InvalidOperationException {
@@ -118,6 +119,8 @@ public class Product {
 
             throw new InvalidOperationException(
 			if (quantity <= 0) {
+        if (quantity <= 0) {
+            throw new InvalidOperationException(
                 "Quantity must be greater than zero.");
         }
 
