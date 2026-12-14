@@ -19,7 +19,7 @@ public class StorePanel extends JPanel {
     setLayout(new BorderLayout());
 
     details = new ProductDetailsPanel(manager, this::showHome, this::showCheckout);
-    checkout = new Checkout(manager, this::showHome, this::showOrders);
+    checkout = new CheckoutPanel(manager, this::showHome, this::showOrders);
     orders = new OrderTrackingPanel(manager, this::showHome);
 
     container.add(new JScrollPane(grid), "HOME");
